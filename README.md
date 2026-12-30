@@ -28,7 +28,7 @@ Dashboard bearbeiten, **Karte hinzufügen**, nach „Sunny side of Womo“ suche
 
 ## Radar und Daten als zwei Karten
 
-Füge die Karte zweimal hinzu und wähle im Editor unter **Ansicht** einmal „Nur Radar“ und einmal „Nur Daten“. Nutzen beide dieselben Sensoren und liegen auf derselben Seite, wirken „Heute/Morgen“ und die Zeitleiste auf beide. Den Umschalter kannst Du deshalb in einer der Karten ausblenden.
+Füge die Karte zweimal hinzu und wähle im Editor unter **Ansicht** einmal „Nur Radar“ und einmal „Nur Daten“. Nutzen beide dieselben Sensoren und liegen auf derselben Seite, wirken „Heute/Morgen“ und die Zeitleiste auf beide. Den Umschalter „Heute/Morgen“ kannst Du deshalb in einer der Karten ausblenden.
 
 Für gleich hohe Karten trägst Du in beiden dieselbe **Höhe** ein, empfohlen sind 450 bis 550 px. Radar und Zeitleiste passen sich an. Reicht die Höhe nicht, lässt sich der Inhalt scrollen.
 
@@ -43,6 +43,18 @@ Mit **Kompakt** wird die Radar-Karte quadratisch und der Kreis größer. Umschal
 - **Sonnenbahn:** Am Rand steht die Sonne am Horizont, in der Mitte senkrecht über Dir. Orange heißt Sonne auf der Türseite, Grau heißt Schatten.
 - **Zeitleiste:** Ziehen oder Pfeiltasten verschieben die Uhrzeit, die Sonne auf dem Radar wandert mit. Die Balken darunter zeigen die Bewölkung je Stunde.
 - **Morgen:** rechnet mit der aktuellen Position und Ausrichtung.
+
+## Kompass ungenau? Manuell einstellen
+
+Mit **Kompass | Manuell** oben links im Radar übersteuerst Du den Heading-Sensor:
+
+1. Tippe auf **Manuell**. Norden ist oben, das Fahrzeug zeigt nach Norden (0°).
+2. Ziehe das orange **N** am Kreisrand, bis Straßen und Gebäude so liegen wie in Wirklichkeit. Fein einstellen kannst Du mit **−** und **+**, oder Du tippst die Gradzahl ein.
+3. Mit **Kompass** gilt wieder der Sensor.
+
+Der Wert wird nicht gespeichert. Beim nächsten Aufruf der Seite gilt immer der Kompass.
+
+![Manuell](images/manuell.png)
 
 ## YAML
 
@@ -68,6 +80,7 @@ radius: 100
 | `show_title` | `true` | Überschrift anzeigen |
 | `show_time` | `true` | Zeile „Jetzt, 15:07“ anzeigen. Eine an der Zeitleiste gewählte Zeit erscheint immer |
 | `show_day` | `true` | Umschalter „Heute/Morgen“ anzeigen |
+| `show_mode` | `true` | Umschalter „Kompass/Manuell“ im Radar anzeigen. In der kompakten Ansicht ersetzt er den Titel |
 | `compact` | `false` | Quadratische Karte mit größerem Kreis, nur für `view: radar` |
 | `height` | automatisch | Höhe der Karte in Pixeln, 200 bis 2000 |
 | `radius` | `100` | Radius der Karte in Metern, 20 bis 5000 |

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5
+
+- Umschalter „Kompass/Manuell“: Ausrichtung vorübergehend von Hand einstellen, durch Ziehen am N, mit − und + oder als Gradzahl
+- Liefert der Heading-Sensor keinen Wert, lässt sich die Ausrichtung trotzdem manuell setzen
+- Zeitleiste und N lassen sich auf Touch-Geräten zuverlässiger ziehen
+
 ## 1.0.4
 
 - Neuer Schalter „Kompakt“ für die Radar-Karte: quadratisch, größerer Kreis, weniger Rand
