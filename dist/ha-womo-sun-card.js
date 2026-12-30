@@ -1,10 +1,13 @@
 /* Sunny side of Womo – Dashboard-Karte für Home Assistant
  * Position des Wohnmobils auf OpenStreetMap, Front oben, Sonne auf der Türseite. */
-const VERSION = "1.0.2";
+const VERSION = "1.0.3";
 const DEFAULTS = {
   title: "Sunny side of Womo",
   view: "all",                    // all, radar oder data
   radius: 100,
+  show_title: true,
+  show_time: true,
+  show_day: true,
   door_side: "right",
   sun_source: "gps",              // gps = aus Position berechnet, sensor = Sonnensensoren
   motor_off_state: "auto",        // auto, on oder off: Zustand, der "Motor aus" bedeutet
@@ -84,7 +87,7 @@ const CSS = `
   --track:#f0efec;--shade:#c3c2b7;--path:#6b6a65}
 :host([dark]){--accent-text:#e09156;--accent-soft:rgba(206,108,0,.18);--track:#262624;--shade:#55544e;--path:#9a998f}
 ha-card{display:block;padding:16px;color:var(--ink);font-size:14px;line-height:1.45;container-type:inline-size;overflow:hidden}
-.head:empty{display:none}.seg{margin-left:auto}
+.body:first-child{margin-top:0}.seg{margin-left:auto}
 .head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
 h2{font-size:15px;font-weight:600;margin:0}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:2px}
@@ -96,7 +99,7 @@ button:focus-visible,.tl:focus-visible{outline:2px solid var(--accent);outline-o
 .body.radar-only{grid-template-columns:minmax(0,1fr)}.body.data-only{grid-template-columns:minmax(0,1fr)}
 .data-only .info{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px 24px}.data-only .msg{grid-column:1/-1}
 .data-only dl{border-top:0;padding-top:0;align-self:center}}
-.msg b{display:block;font-size:20px;line-height:1.25;font-weight:650;letter-spacing:-.01em;text-wrap:balance}
+.msg>b{display:block;font-size:20px;line-height:1.25;font-weight:650;letter-spacing:-.01em;text-wrap:balance}
 .msg span{color:var(--ink-2);font-size:13px}
 .radar{position:relative;width:100%;max-width:520px;aspect-ratio:1;margin:0 auto}
 .map{position:absolute;inset:8.75%;border-radius:50%;overflow:hidden;background:var(--track)}
@@ -117,6 +120,15 @@ svg text{font-family:inherit;font-variant-numeric:tabular-nums}
 .legend i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:5px}
 dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:0;border-top:1px solid var(--line);padding-top:12px}
 dt{font-size:12px;color:var(--ink-2)}dd{margin:0;font-variant-numeric:tabular-nums}
+/* Feste Höhe: Radar und Zeitleiste füllen den Platz, notfalls wird gescrollt */
+ha-card.fix{box-sizing:border-box;display:flex;flex-direction:column}
+.fix .head{flex:none}.fix .body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.fix .rw{flex:1 1 0;min-height:200px;display:flex;flex-direction:column}
+.fix .rbox{flex:1;min-height:0;container-type:size;display:grid;place-items:center}
+.fix .radar{width:min(100cqw,100cqh);max-width:none}.fix .osm{width:100%;max-width:none;flex:none}
+.fix .info{flex:none}
+@container (min-width:600px){.fix .body.both{display:grid;grid-template-rows:minmax(0,1fr)}.fix .both .rw{height:100%}}
+.msg .link{min-height:0;padding:0 0 0 8px}
 .empty{padding:24px 0;color:var(--ink-2)}`;
 
 class HaWomoSunCard extends HTMLElement {
@@ -174,12 +186,16 @@ class HaWomoSunCard extends HTMLElement {
   setConfig(c) {
     const cfg = { ...DEFAULTS, ...c };
     cfg.radius = Math.min(5000, Math.max(20, Number(cfg.radius) || DEFAULTS.radius));
+    cfg.height = Number(cfg.height) > 0 ? Math.min(2000, Math.max(200, Number(cfg.height))) : null;
+    this._chart = 84;
     this._cfg = cfg; this._sig = null; this._unsub(); this._subscribe(); this._update();
   }
   set hass(h) { this._hass = h; this._subscribe(); this._update(); }
   _key() { const c = this._cfg; return [c.latitude, c.longitude, c.heading, c.door_side].join("|"); }
   _share() { window.dispatchEvent(new CustomEvent("ha-womo-sun-card", { detail: { from: this, key: this._key(), day: this._day, pick: this._pick } })); }
   connectedCallback() {
+    this._ro = new ResizeObserver(() => { const w = this.offsetWidth; if (w !== this._w) { this._w = w; this._cfg?.height && this._render(); } });
+    this._ro.observe(this);
     this._timer = setInterval(() => { if (!this._drag) this._render(); }, MIN);
     window.addEventListener("ha-womo-sun-card", this._sync);
     window.addEventListener("pointermove", this._move);
@@ -187,7 +203,7 @@ class HaWomoSunCard extends HTMLElement {
     this._subscribe(); this._render();
   }
   disconnectedCallback() {
-    clearInterval(this._timer); this._unsub();
+    clearInterval(this._timer); this._ro.disconnect(); this._unsub();
     window.removeEventListener("ha-womo-sun-card", this._sync);
     window.removeEventListener("pointermove", this._move);
     window.removeEventListener("pointerup", this._up); window.removeEventListener("pointercancel", this._up);
@@ -314,18 +330,31 @@ class HaWomoSunCard extends HTMLElement {
     const at = `${live ? L("Jetzt", "Now") : this._day ? L("Morgen", "Tomorrow") : L("Heute", "Today")}, <b>${hm(t)}</b>`;
     const reset = this._pick != null ? `<button class="link">${L("Zurücksetzen", "Reset")}</button>` : "";
     this._html(`
-      <div class="head">${c.title ? `<h2>${esc(c.title)}</h2>` : ""}
-        <div class="seg" role="group" aria-label="${L("Tag", "Day")}"><button data-day="0" aria-pressed="${!this._day}">${L("Heute", "Today")}</button><button data-day="1" aria-pressed="${!!this._day}">${L("Morgen", "Tomorrow")}</button></div></div>
-      <div class="body${radar && data ? "" : radar ? " radar-only" : " data-only"}">
-        ${radar ? `<div><div class="radar"><div class="map">${this._tiles(lat, lon, head)}</div>${this._radar({ head, door, pts, win, sun, up, hit, t, live, hm })}</div>
-          <div class="osm">${data ? "" : `<span class="at">${at}</span>`}<span class="cr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${L("OpenStreetMap-Mitwirkende", "OpenStreetMap contributors")}</a></span></div></div>` : ""}
+      ${(c.title && c.show_title) || c.show_day ? `<div class="head">${c.title && c.show_title ? `<h2>${esc(c.title)}</h2>` : ""}
+        ${c.show_day ? `<div class="seg" role="group" aria-label="${L("Tag", "Day")}"><button data-day="0" aria-pressed="${!this._day}">${L("Heute", "Today")}</button><button data-day="1" aria-pressed="${!!this._day}">${L("Morgen", "Tomorrow")}</button></div>` : ""}</div>` : ""}
+      <div class="body${radar && data ? " both" : radar ? " radar-only" : " data-only"}">
+        ${radar ? `<div class="rw"><div class="rbox"><div class="radar"><div class="map">${this._tiles(lat, lon, head)}</div>${this._radar({ head, door, pts, win, sun, up, hit, t, live, hm })}</div></div>
+          <div class="osm">${data || !(c.show_time || this._pick != null || (this._day && !c.show_day)) ? "" : `<span class="at">${at}</span>`}<span class="cr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${L("OpenStreetMap-Mitwirkende", "OpenStreetMap contributors")}</a></span></div></div>` : ""}
         ${data ? `<div class="info">
-          <div class="msg" role="status"><b>${msg}</b><span>${sub}</span></div>
-          <div><div class="tlhead"><span>${at}</span>${reset}</div>
+          <div class="msg" role="status"><b>${msg}</b><span>${!c.show_time && this._pick != null ? at + reset : sub}</span></div>
+          <div>${c.show_time ? `<div class="tlhead"><span>${at}</span>${reset}</div>` : ""}
             ${this._timeline({ pts, win, rise, set, t, up, hm })}
             <div class="legend"><span><i style="background:var(--accent)"></i>${L("Sonne auf Türseite", "Sun on door side")}</span><span><i style="background:var(--shade)"></i>${L("Türseite im Schatten", "Door side in shade")}</span>${this._forecast.some((f) => f.t + 60 * MIN > rise && f.t < set) ? `<span><i style="background:var(--path)"></i>${L("Bewölkung", "Clouds")}</span>` : ""}</div></div>
           <dl>${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>
         </div>` : ""}</div>`);
+    /* ha-card baut seinen Inhalt erst in einem Microtask auf, vorher ist nichts messbar */
+    if (c.height && c.view === "data" && !this._fitting) Promise.resolve(this.shadowRoot.querySelector("ha-card").updateComplete).then(() => this._fit());
+  }
+
+  /* Datenkarte mit fester Höhe: Zeitleiste so hoch zeichnen, dass die Karte gefüllt ist */
+  _fit() {
+    if (!this._cfg.height || this._cfg.view !== "data") return;
+    const q = (x) => this.shadowRoot.querySelector(x), body = q(".body"), info = q(".info"), tl = q(".tl");
+    if (!tl?.clientWidth && !tl?.getBoundingClientRect().width) return;
+    const px = tl.getBoundingClientRect().width / 400;
+    const want = Math.min(600, Math.max(36, this._chart + (body.clientHeight - info.offsetHeight) / px));
+    if (Math.abs(want - this._chart) < 1) return;
+    this._chart = want; this._fitting = true; this._render(); this._fitting = false;
   }
 
   /* Kacheln bleiben beim Neuzeichnen erhalten, solange sich ihr HTML nicht ändert. */
@@ -333,7 +362,7 @@ class HaWomoSunCard extends HTMLElement {
     const root = this.shadowRoot;
     const old = root.querySelector(".tiles");
     const tpl = document.createElement("template");
-    tpl.innerHTML = `<style>${CSS}</style><ha-card>${body}</ha-card>`;
+    tpl.innerHTML = `<style>${CSS}</style><ha-card${this._cfg.height ? ` class="fix" style="height:${this._cfg.height}px"` : ""}>${body}</ha-card>`;
     const neu = tpl.content.querySelector(".tiles");
     if (old && neu && old.dataset.key === neu.dataset.key) neu.replaceWith(old);
     root.replaceChildren(tpl.content);
@@ -414,8 +443,8 @@ class HaWomoSunCard extends HTMLElement {
   }
 
   _timeline({ pts, win, rise, set, t, up, hm }) {
-    const W = 400, B = 84, X = (m) => (m - rise) / (set - rise) * W;
-    const top = Math.max(...pts.map((p) => p.el)), Y = (el) => B - el / top * 66;
+    const W = 400, B = this._chart, X = (m) => (m - rise) / (set - rise) * W;
+    const top = Math.max(...pts.map((p) => p.el)), Y = (el) => B - el / top * (B - 18);
     const area = (a) => `M${f1(X(a[0].t))} ${B}L${a.filter((p, i) => i % 6 === 0 || i === a.length - 1).map((p) => `${f1(X(p.t))} ${f1(Y(p.el))}`).join("L")}L${f1(X(a[a.length - 1].t))} ${B}Z`;
     let s = `<path d="${area(pts)}" fill="var(--shade)"/>`;
     for (const w of win) s += `<path d="${area(pts.filter((p) => p.t >= w.a && p.t <= w.b))}" fill="var(--accent)"/>`;
@@ -449,6 +478,7 @@ class HaWomoSunCard extends HTMLElement {
 const LABELS = {
   position: ["Position und Ausrichtung", "Position and heading"], sun: ["Sonnenstand", "Sun position"],
   extra: ["Motor und Wetter (optional)", "Engine and weather (optional)"],
+  show_title: ["Titel anzeigen", "Show title"], show_time: ["Uhrzeit anzeigen", "Show time"], show_day: ["„Heute/Morgen“ anzeigen", "Show “Today/Tomorrow”"], height: ["Höhe der Karte", "Card height"],
   title: ["Titel", "Title"], view: ["Ansicht", "View"], radius: ["Radius", "Radius"], latitude: ["Breitengrad (Latitude)", "Latitude"],
   longitude: ["Längengrad (Longitude)", "Longitude"], heading: ["Ausrichtung Front (Heading)", "Front heading"],
   door_side: ["Türseite", "Door side"], sun_source: ["Aktueller Sonnenstand", "Current sun position"],
@@ -457,7 +487,8 @@ const LABELS = {
 };
 const HELP = {
   view: ["Für zwei getrennte Karten: einmal „Nur Radar“ und einmal „Nur Daten“ einfügen.", "For two separate cards, add one with “Radar only” and one with “Data only”."],
-  title: ["Leer lassen, um den Titel auszublenden.", "Leave empty to hide the title."],
+  show_day: ["Gekoppelte Karten wechseln trotzdem mit.", "Linked cards still switch along."],
+  height: ["Leer = automatisch. Gleicher Wert in beiden Karten ergibt gleiche Höhe.", "Empty = automatic. Use the same value in both cards for equal height."],
   heading: ["Kompassrichtung der Front in Grad, 0 = Norden", "Compass direction of the front in degrees, 0 = north"],
   sun_source: ["Die Vorschau wird immer aus der GPS-Position berechnet.", "The preview is always calculated from the GPS position."],
   motor_off_state: ["Automatisch: Öffnungssensoren gelten bei „geöffnet“ als aus, alle anderen bei „aus“.",
@@ -471,6 +502,12 @@ const group = (name, icon, schema, expanded = false) => ({ type: "expandable", n
 const schema = () => [
   { name: "view", selector: pickOne(["all", "Radar und Daten", "Radar and data"], ["radar", "Nur Radar", "Radar only"], ["data", "Nur Daten", "Data only"]) },
   { name: "title", selector: { text: {} } },
+  { type: "grid", name: "", flatten: true, schema: [
+    { name: "show_title", selector: { boolean: {} } },
+    { name: "show_time", selector: { boolean: {} } },
+    { name: "show_day", selector: { boolean: {} } },
+  ] },
+  { name: "height", selector: { number: { min: 200, max: 2000, step: 10, mode: "box", unit_of_measurement: "px" } } },
   { name: "radius", selector: { number: { min: 20, max: 5000, step: 10, mode: "box", unit_of_measurement: "m" } } },
   group("position", "mdi:crosshairs-gps", [
     { name: "latitude", required: true, selector: ent("sensor") },

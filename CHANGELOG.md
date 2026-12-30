@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3
+
+- Titel, Uhrzeit und „Heute/Morgen“ lassen sich einzeln ausblenden
+- Höhe der Karte in Pixeln einstellbar, damit Radar- und Datenkarte gleich hoch sind
+
 ## 1.0.2
 
 - Neue Einstellung „Ansicht“: Radar und Daten zusammen, nur Radar oder nur Daten

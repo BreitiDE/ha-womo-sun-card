@@ -28,7 +28,9 @@ Dashboard bearbeiten, **Karte hinzufügen**, nach „Sunny side of Womo“ suche
 
 ## Radar und Daten als zwei Karten
 
-Füge die Karte zweimal hinzu und wähle im Editor unter **Ansicht** einmal „Nur Radar“ und einmal „Nur Daten“. Nutzen beide dieselben Sensoren und liegen auf derselben Seite, wirken „Heute/Morgen“ und die Zeitleiste auf beide.
+Füge die Karte zweimal hinzu und wähle im Editor unter **Ansicht** einmal „Nur Radar“ und einmal „Nur Daten“. Nutzen beide dieselben Sensoren und liegen auf derselben Seite, wirken „Heute/Morgen“ und die Zeitleiste auf beide. Den Umschalter kannst Du deshalb in einer der Karten ausblenden.
+
+Für gleich hohe Karten trägst Du in beiden dieselbe **Höhe** ein, empfohlen sind 450 bis 550 px. Radar und Zeitleiste passen sich an. Reicht die Höhe nicht, lässt sich der Inhalt scrollen.
 
 ![Zwei Karten](images/zwei-karten.png)
 
@@ -58,7 +60,11 @@ radius: 100
 | `longitude` | – | **Pflicht:** Sensor mit dem Längengrad |
 | `heading` | – | **Pflicht:** Sensor mit der Kompassrichtung der Front in Grad, 0 = Norden |
 | `view` | `all` | Ansicht: `all` (Radar und Daten), `radar` oder `data` |
-| `title` | `Sunny side of Womo` | Überschrift, leer (`""`) blendet sie aus |
+| `title` | `Sunny side of Womo` | Überschrift |
+| `show_title` | `true` | Überschrift anzeigen |
+| `show_time` | `true` | Zeile „Jetzt, 15:07“ anzeigen. Eine an der Zeitleiste gewählte Zeit erscheint immer |
+| `show_day` | `true` | Umschalter „Heute/Morgen“ anzeigen |
+| `height` | automatisch | Höhe der Karte in Pixeln, 200 bis 2000 |
 | `radius` | `100` | Radius der Karte in Metern, 20 bis 5000 |
 | `door_side` | `right` | Türseite: `right` oder `left` |
 | `sun_source` | `gps` | aktueller Sonnenstand: `gps` (aus der Position berechnet) oder `sensor` (aus `elevation` und `azimuth`) |
