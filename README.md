@@ -26,6 +26,12 @@ Dashboard bearbeiten, **Karte hinzufügen**, nach „Sunny side of Womo“ suche
 
 ![Editor](images/editor.png)
 
+## Radar und Daten als zwei Karten
+
+Füge die Karte zweimal hinzu und wähle im Editor unter **Ansicht** einmal „Nur Radar“ und einmal „Nur Daten“. Nutzen beide dieselben Sensoren und liegen auf derselben Seite, wirken „Heute/Morgen“ und die Zeitleiste auf beide.
+
+![Zwei Karten](images/zwei-karten.png)
+
 ## Ablesen
 
 - **Sonnenbahn:** Am Rand steht die Sonne am Horizont, in der Mitte senkrecht über Dir. Orange heißt Sonne auf der Türseite, Grau heißt Schatten.
@@ -51,7 +57,8 @@ radius: 100
 | `latitude` | – | **Pflicht:** Sensor mit dem Breitengrad |
 | `longitude` | – | **Pflicht:** Sensor mit dem Längengrad |
 | `heading` | – | **Pflicht:** Sensor mit der Kompassrichtung der Front in Grad, 0 = Norden |
-| `title` | `Sunny side of Womo` | Überschrift |
+| `view` | `all` | Ansicht: `all` (Radar und Daten), `radar` oder `data` |
+| `title` | `Sunny side of Womo` | Überschrift, leer (`""`) blendet sie aus |
 | `radius` | `100` | Radius der Karte in Metern, 20 bis 5000 |
 | `door_side` | `right` | Türseite: `right` oder `left` |
 | `sun_source` | `gps` | aktueller Sonnenstand: `gps` (aus der Position berechnet) oder `sensor` (aus `elevation` und `azimuth`) |
