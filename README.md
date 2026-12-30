@@ -32,6 +32,10 @@ Füge die Karte zweimal hinzu und wähle im Editor unter **Ansicht** einmal „N
 
 Für gleich hohe Karten trägst Du in beiden dieselbe **Höhe** ein, empfohlen sind 450 bis 550 px. Radar und Zeitleiste passen sich an. Reicht die Höhe nicht, lässt sich der Inhalt scrollen.
 
+Mit **Kompakt** wird die Radar-Karte quadratisch und der Kreis größer. Umschalter, Titel und Uhrzeit sitzen dann in den Ecken. Das passt gut neben andere quadratische Karten. Das Feld **Höhe** bleibt dafür leer.
+
+![Kompakt](images/kompakt.png)
+
 ![Zwei Karten](images/zwei-karten.png)
 
 ## Ablesen
@@ -64,6 +68,7 @@ radius: 100
 | `show_title` | `true` | Überschrift anzeigen |
 | `show_time` | `true` | Zeile „Jetzt, 15:07“ anzeigen. Eine an der Zeitleiste gewählte Zeit erscheint immer |
 | `show_day` | `true` | Umschalter „Heute/Morgen“ anzeigen |
+| `compact` | `false` | Quadratische Karte mit größerem Kreis, nur für `view: radar` |
 | `height` | automatisch | Höhe der Karte in Pixeln, 200 bis 2000 |
 | `radius` | `100` | Radius der Karte in Metern, 20 bis 5000 |
 | `door_side` | `right` | Türseite: `right` oder `left` |

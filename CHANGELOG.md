@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4
+
+- Neuer Schalter „Kompakt“ für die Radar-Karte: quadratisch, größerer Kreis, weniger Rand
+
 ## 1.0.3
 
 - Titel, Uhrzeit und „Heute/Morgen“ lassen sich einzeln ausblenden

@@ -1,6 +1,6 @@
 /* Sunny side of Womo – Dashboard-Karte für Home Assistant
  * Position des Wohnmobils auf OpenStreetMap, Front oben, Sonne auf der Türseite. */
-const VERSION = "1.0.3";
+const VERSION = "1.0.4";
 const DEFAULTS = {
   title: "Sunny side of Womo",
   view: "all",                    // all, radar oder data
@@ -8,6 +8,7 @@ const DEFAULTS = {
   show_title: true,
   show_time: true,
   show_day: true,
+  compact: false,                 // nur für view: radar
   door_side: "right",
   sun_source: "gps",              // gps = aus Position berechnet, sensor = Sonnensensoren
   motor_off_state: "auto",        // auto, on oder off: Zustand, der "Motor aus" bedeutet
@@ -129,6 +130,15 @@ ha-card.fix{box-sizing:border-box;display:flex;flex-direction:column}
 .fix .info{flex:none}
 @container (min-width:600px){.fix .body.both{display:grid;grid-template-rows:minmax(0,1fr)}.fix .both .rw{height:100%}}
 .msg .link{min-height:0;padding:0 0 0 8px}
+/* Kompakt (nur Radar): Bedienelemente liegen in den Ecken neben dem Kreis */
+ha-card.slim{padding:12px;position:relative}
+.slim .body{margin:0}.slim .map{inset:3.39%}.slim .radar{max-width:none}
+.slim .head{position:absolute;z-index:1;top:8px;left:12px;right:8px;pointer-events:none;align-items:flex-start}
+.slim .seg{pointer-events:auto;background:var(--surface)}
+.slim .seg button{font-size:12px;min-height:28px;padding:0 8px}
+.slim .osm{position:absolute;bottom:7px;left:12px;right:10px;width:auto;max-width:none;margin:0;font-size:10px;pointer-events:none}.slim .osm a{pointer-events:auto}
+.slim .osm .at{font-size:12px}
+@container (max-width:400px){.slim .osm .at{display:grid;line-height:1.2}}
 .empty{padding:24px 0;color:var(--ink-2)}`;
 
 class HaWomoSunCard extends HTMLElement {
@@ -326,7 +336,7 @@ class HaWomoSunCard extends HTMLElement {
     if (running != null) facts.push([L("Motor", "Engine"), running ? L("läuft", "running") : L("aus", "off")]);
     facts.push([L("Tageslicht", "Daylight"), `${hm(rise)}–${hm(set)}`]);
 
-    const radar = c.view !== "data", data = c.view !== "radar";
+    const radar = c.view !== "data", data = c.view !== "radar", slim = c.compact && !data;
     const at = `${live ? L("Jetzt", "Now") : this._day ? L("Morgen", "Tomorrow") : L("Heute", "Today")}, <b>${hm(t)}</b>`;
     const reset = this._pick != null ? `<button class="link">${L("Zurücksetzen", "Reset")}</button>` : "";
     this._html(`
@@ -334,7 +344,7 @@ class HaWomoSunCard extends HTMLElement {
         ${c.show_day ? `<div class="seg" role="group" aria-label="${L("Tag", "Day")}"><button data-day="0" aria-pressed="${!this._day}">${L("Heute", "Today")}</button><button data-day="1" aria-pressed="${!!this._day}">${L("Morgen", "Tomorrow")}</button></div>` : ""}</div>` : ""}
       <div class="body${radar && data ? " both" : radar ? " radar-only" : " data-only"}">
         ${radar ? `<div class="rw"><div class="rbox"><div class="radar"><div class="map">${this._tiles(lat, lon, head)}</div>${this._radar({ head, door, pts, win, sun, up, hit, t, live, hm })}</div></div>
-          <div class="osm">${data || !(c.show_time || this._pick != null || (this._day && !c.show_day)) ? "" : `<span class="at">${at}</span>`}<span class="cr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${L("OpenStreetMap-Mitwirkende", "OpenStreetMap contributors")}</a></span></div></div>` : ""}
+          <div class="osm">${data || !(c.show_time || this._pick != null || (this._day && !c.show_day)) ? "" : `<span class="at">${at}</span>`}<span class="cr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${slim ? "OpenStreetMap" : L("OpenStreetMap-Mitwirkende", "OpenStreetMap contributors")}</a></span></div></div>` : ""}
         ${data ? `<div class="info">
           <div class="msg" role="status"><b>${msg}</b><span>${!c.show_time && this._pick != null ? at + reset : sub}</span></div>
           <div>${c.show_time ? `<div class="tlhead"><span>${at}</span>${reset}</div>` : ""}
@@ -362,7 +372,7 @@ class HaWomoSunCard extends HTMLElement {
     const root = this.shadowRoot;
     const old = root.querySelector(".tiles");
     const tpl = document.createElement("template");
-    tpl.innerHTML = `<style>${CSS}</style><ha-card${this._cfg.height ? ` class="fix" style="height:${this._cfg.height}px"` : ""}>${body}</ha-card>`;
+    tpl.innerHTML = `<style>${CSS}</style><ha-card class="${this._cfg.height ? "fix" : ""}${this._cfg.compact && this._cfg.view === "radar" ? " slim" : ""}"${this._cfg.height ? ` style="height:${this._cfg.height}px"` : ""}>${body}</ha-card>`;
     const neu = tpl.content.querySelector(".tiles");
     if (old && neu && old.dataset.key === neu.dataset.key) neu.replaceWith(old);
     root.replaceChildren(tpl.content);
@@ -403,6 +413,11 @@ class HaWomoSunCard extends HTMLElement {
     for (const q of [0.5, 1]) s += `<text class="halo" x="${f1(-R * q * .707)}" y="${f1(R * q * .707 + (q === 1 ? -6 : 4))}" ${q === 1 ? 'dx="10"' : 'text-anchor="middle"'} font-size="10.5" fill="var(--ink)">${dist(rad * q)}</text>`;
     /* Himmelsrichtungen */
     for (const [n, a] of [["N", 0], [L("O", "E"), 90], ["S", 180], ["W", 270]]) {
+      if (this._cfg.compact && this._cfg.view === "radar") {
+        const [x, y] = xy(a, R);
+        s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="10" fill="var(--surface)" stroke="var(--ink)" stroke-opacity=".5"/><text x="${f1(x)}" y="${f1(y + 4.3)}" text-anchor="middle" font-size="12" font-weight="650" fill="var(--ink)">${n}</text>`;
+        continue;
+      }
       const [x, y] = xy(a, R + 15), [x1, y1] = xy(a, R - 5), [x2, y2] = xy(a, R + 5);
       s += `<path d="M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}" stroke="var(--ink)" stroke-width="2"/><text x="${f1(x)}" y="${f1(y + 5)}" text-anchor="middle" font-size="14" font-weight="650" fill="var(--ink)">${n}</text>`;
     }
@@ -439,7 +454,7 @@ class HaWomoSunCard extends HTMLElement {
         [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<path d="M0 -8.5V-11" transform="rotate(${a})"/>`).join("")}</g><circle r="6" fill="var(--accent)"/></g>`;
     }
     const label = `Radar, ${dist(rad)}. Front ${head}° ${compass(head)}. ${up ? `${hm(t)}: ${hit ? L("Türseite in der Sonne", "door side in the sun") : L("Türseite im Schatten", "door side in the shade")}` : L("Sonne unter dem Horizont", "sun below the horizon")}.`;
-    return `<svg viewBox="-200 -200 400 400" role="img" aria-label="${label}">${s}</svg>`;
+    return `<svg viewBox="${this._cfg.compact && this._cfg.view === "radar" ? "-177 -177 354 354" : "-200 -200 400 400"}" role="img" aria-label="${label}">${s}</svg>`;
   }
 
   _timeline({ pts, win, rise, set, t, up, hm }) {
@@ -478,7 +493,7 @@ class HaWomoSunCard extends HTMLElement {
 const LABELS = {
   position: ["Position und Ausrichtung", "Position and heading"], sun: ["Sonnenstand", "Sun position"],
   extra: ["Motor und Wetter (optional)", "Engine and weather (optional)"],
-  show_title: ["Titel anzeigen", "Show title"], show_time: ["Uhrzeit anzeigen", "Show time"], show_day: ["„Heute/Morgen“ anzeigen", "Show “Today/Tomorrow”"], height: ["Höhe der Karte", "Card height"],
+  show_title: ["Titel anzeigen", "Show title"], show_time: ["Uhrzeit anzeigen", "Show time"], compact: ["Kompakt", "Compact"], show_day: ["„Heute/Morgen“ anzeigen", "Show “Today/Tomorrow”"], height: ["Höhe der Karte", "Card height"],
   title: ["Titel", "Title"], view: ["Ansicht", "View"], radius: ["Radius", "Radius"], latitude: ["Breitengrad (Latitude)", "Latitude"],
   longitude: ["Längengrad (Longitude)", "Longitude"], heading: ["Ausrichtung Front (Heading)", "Front heading"],
   door_side: ["Türseite", "Door side"], sun_source: ["Aktueller Sonnenstand", "Current sun position"],
@@ -487,6 +502,7 @@ const LABELS = {
 };
 const HELP = {
   view: ["Für zwei getrennte Karten: einmal „Nur Radar“ und einmal „Nur Daten“ einfügen.", "For two separate cards, add one with “Radar only” and one with “Data only”."],
+  compact: ["Nur für „Nur Radar“: quadratische Karte mit größerem Kreis.", "For “Radar only”: square card with a larger circle."],
   show_day: ["Gekoppelte Karten wechseln trotzdem mit.", "Linked cards still switch along."],
   height: ["Leer = automatisch. Gleicher Wert in beiden Karten ergibt gleiche Höhe.", "Empty = automatic. Use the same value in both cards for equal height."],
   heading: ["Kompassrichtung der Front in Grad, 0 = Norden", "Compass direction of the front in degrees, 0 = north"],
@@ -506,6 +522,7 @@ const schema = () => [
     { name: "show_title", selector: { boolean: {} } },
     { name: "show_time", selector: { boolean: {} } },
     { name: "show_day", selector: { boolean: {} } },
+    { name: "compact", selector: { boolean: {} } },
   ] },
   { name: "height", selector: { number: { min: 200, max: 2000, step: 10, mode: "box", unit_of_measurement: "px" } } },
   { name: "radius", selector: { number: { min: 20, max: 5000, step: 10, mode: "box", unit_of_measurement: "m" } } },
